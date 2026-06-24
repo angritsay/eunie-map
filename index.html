@@ -1,0 +1,263 @@
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<link rel="preconnect" href="https://api.fontshare.com" crossorigin/>
+<link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600,700&display=swap" rel="stylesheet"/>
+<style>
+  html,body{background:#191C1F;}
+  :root{
+    --bg:#191C1F; --ink:#EDEEF1; --muted:#8A909B; --line:#2A2F36;
+    --panel:#1B1F25; --accent:#7C82F2; --hub:#F4C430;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;color:var(--ink);
+    font-family:'General Sans','Aeonik',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1500px;margin:0 auto;padding:26px 26px 34px;}
+  h1{margin:0;font-size:23px;font-weight:600;letter-spacing:-0.015em;color:#fff;}
+  .sub{margin:6px 0 0;font-size:12.5px;color:var(--muted);max-width:760px;line-height:1.5;}
+  .legend{display:flex;flex-wrap:wrap;gap:14px 20px;margin:18px 0 12px;font-size:11px;color:#AEB3BD;}
+  .legend span{display:inline-flex;align-items:center;gap:7px;}
+  .dot{width:11px;height:11px;border-radius:0;display:inline-block;}
+  .dash{width:18px;height:0;border-top:1.6px dashed #565C6B;display:inline-block;}
+  svg{display:block;width:100%;height:auto;}
+  .info{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;min-height:40px;margin-top:14px;
+    padding:11px 16px;border:1px solid var(--line);border-radius:0;background:var(--panel);font-size:12.5px;line-height:1.45;}
+  .info .role{color:var(--ink);} .info b{font-weight:600;color:#fff;}
+  .info .conn{color:var(--muted);} .info .conn em{font-style:normal;color:var(--accent);font-weight:500;}
+  .hint{color:var(--muted);}
+  /* svg */
+  .node{cursor:pointer;}
+  .node rect{transition:stroke-width .16s ease, stroke-opacity .16s ease, filter .16s ease;}
+  .ntitle{font-size:9.6px;font-weight:500;fill:#D7DAE2;pointer-events:none;}
+  .nsub{font-size:7.6px;font-style:italic;fill:#828997;pointer-events:none;}
+  .hubt{font-size:15px;font-weight:700;fill:#2A2106;pointer-events:none;}
+  .hubs{font-size:7.6px;font-style:italic;fill:#6B5410;pointer-events:none;}
+  .rl{font-size:9.5px;font-weight:600;letter-spacing:1.4px;pointer-events:none;}
+  .edge{fill:none;stroke:#444A54;stroke-width:1.1;opacity:.2;
+    transition:opacity .16s ease, stroke-width .16s ease, stroke .16s ease;}
+  .elabel{font-size:8px;font-style:italic;fill:#C4C7F4;opacity:0;pointer-events:none;
+    paint-order:stroke;stroke:#191C1F;stroke-width:2.8px;stroke-linejoin:round;transition:opacity .16s ease;}
+  .node.is-dim{opacity:.16;}
+  .node.is-focus rect,.node.is-on rect{stroke-opacity:1;}
+  .node.is-focus rect{stroke-width:2.4;}
+  .edge.is-hl{opacity:.95;}
+  .edge.is-faded{opacity:.04;}
+  .node:focus{outline:none;}
+  .node:focus rect{stroke-opacity:1;stroke-width:2.4;}
+  @media (prefers-reduced-motion: no-preference){
+    .node.is-focus rect{filter:drop-shadow(0 0 7px rgba(124,130,242,.45));}
+    .pulse{animation:p 2.6s ease-in-out infinite;}
+    @keyframes p{0%,100%{filter:drop-shadow(0 0 0 rgba(244,196,48,0))}50%{filter:drop-shadow(0 0 10px rgba(244,196,48,.5))}}
+  }
+</style>
+
+<div class="wrap">
+  <h1>Eunie — system map</h1>
+  <p class="sub">One agent, many contexts. Point at any block to trace exactly what it connects to — everything else fades, so a dense system stays readable.</p>
+
+  <div class="legend">
+    <span><i class="dot" style="background:#1C2026;border:1px solid #8294AE"></i>Knowledge</span>
+    <span><i class="dot" style="background:#1F2230;border:1px solid #8A8FF2"></i>Pages</span>
+    <span><i class="dot" style="background:#1E2430;border:1px solid #7FA8E6"></i>Stages</span>
+    <span><i class="dot" style="background:#F4C430;border:1px solid #F4C430"></i>Agent · Eunie</span>
+    <span><i class="dot" style="background:#15241F;border:1px solid #46CDBA"></i>Modes + actions</span>
+    <span><i class="dot" style="background:#271A18;border:1px solid #F08A7E"></i>Trust</span>
+    <span><i class="dot" style="background:#251F16;border:1px solid #E6B85C"></i>Outputs</span>
+    <span><i class="dash"></i>overrides / future</span>
+  </div>
+
+  <svg id="map" viewBox="0 0 1440 1040" role="img" aria-label="Interactive system map of the Eunie agent"></svg>
+
+  <div class="info" id="info"><span class="hint">Hover or tap a block to trace its connections. Tap it again (or the background) to release.</span></div>
+</div>
+
+<script>
+const cats = {
+  page:  {f:'#1F2230',s:'#8A8FF2',e:'#9DA2F6'},
+  stage: {f:'#1E2430',s:'#7FA8E6',e:'#94B5EE'},
+  agent: {f:'#262318',s:'#D9B24A',e:'#EEC65E'},
+  hub:   {f:'#F4C430',s:'#F4C430',e:'#F4C430'},
+  mode:  {f:'#15241F',s:'#46CDBA',e:'#5FD8C6'},
+  action:{f:'#15231F',s:'#5FD0C0',e:'#74DDCD'},
+  trust: {f:'#271A18',s:'#F08A7E',e:'#F49A8E'},
+  output:{f:'#251F16',s:'#E6B85C',e:'#EEC774'},
+  know:  {f:'#1C2026',s:'#8294AE',e:'#9DACC4'},
+};
+
+const regions = [
+  {x:55,y:124,w:1335,h:54,l:'KNOWLEDGE & SOURCES'},
+  {x:60,y:296,w:320,h:218,l:'PAGES · WHERE YOU ARE'},
+  {x:42,y:618,w:330,h:402,l:'STAGES · FUND DILIGENCE'},
+  {x:436,y:356,w:404,h:290,l:'AGENT — EUNIE'},
+  {x:884,y:356,w:266,h:274,l:'MODES + ACTIONS'},
+  {x:1180,y:356,w:232,h:274,l:'TRUST · GUARDRAIL'},
+  {x:470,y:866,w:722,h:60,l:'PROACTIVE OUTPUTS'},
+];
+
+const N = [
+  {id:'callnotes',label:'Prior call notes',cx:150,cy:151,w:150,h:44,cat:'know',desc:'Knowledge — notes from past GP calls.'},
+  {id:'mandate',label:'Mandate / policy',cx:640,cy:151,w:150,h:44,cat:'know',desc:'Knowledge — the fund\u2019s investment mandate and limits.'},
+  {id:'funddocs',label:'Fund documents',cx:820,cy:151,w:150,h:44,cat:'know',desc:'Knowledge — the fund\u2019s own documentation.'},
+  {id:'dataroomfiles',label:'Data-room files',cx:1000,cy:151,w:150,h:44,cat:'know',desc:'Knowledge — everything uploaded to the data room.'},
+  {id:'trackrecord',label:'Track record',cx:1165,cy:151,w:150,h:44,cat:'know',desc:'Knowledge — historical performance and financials.'},
+  {id:'golden',label:'Golden standard',cx:1300,cy:151,w:150,h:44,cat:'know',desc:'Knowledge — maintained regulatory & best-practice baseline.'},
+  {id:'portfolio',label:'Portfolio',cx:130,cy:320,w:148,h:40,cat:'page',desc:'Page — cross-holding overview; read-heavy summaries.'},
+  {id:'pipeline',label:'Pipeline',cx:300,cy:320,w:148,h:40,cat:'page',desc:'Page — deals under evaluation; advance / reject stages.'},
+  {id:'fundreport',label:'Fund / report',cx:130,cy:405,w:148,h:40,cat:'page',desc:'Page — one fund\u2019s diligence; cited answers, log notes.'},
+  {id:'manager',label:'Manager (GP)',cx:300,cy:405,w:148,h:40,cat:'page',desc:'Page — the GP; surfaces prior calls and prep questions.'},
+  {id:'dataroom',label:'Data room',cx:130,cy:490,w:148,h:40,cat:'page',desc:'Page — documents; extraction and gap-finding.'},
+  {id:'managercall',label:'Manager call',cx:300,cy:490,w:148,h:40,cat:'page',desc:'Context — a live GP call; prior topics and open gaps.'},
+  {id:'s1',label:'01 · Pre-screen',sub:'\u201Cam I wasting my time?\u201D',cx:200,cy:660,w:300,h:50,cat:'stage',desc:'Stage — fast triage against the mandate.'},
+  {id:'s2',label:'02 · Screening',sub:'\u201Ccould this break our mandate?\u201D',cx:200,cy:745,w:300,h:50,cat:'stage',desc:'Stage — checking the fund against mandate limits.'},
+  {id:'s3',label:'03 · GP meeting',sub:'\u201Cam I ready for the GP?\u201D',cx:200,cy:830,w:300,h:50,cat:'stage',desc:'Stage — preparing for the manager call.'},
+  {id:'s4',label:'04 · Deep diligence',sub:'\u201Cam I missing a red flag?\u201D',cx:200,cy:915,w:300,h:50,cat:'stage',desc:'Stage — hunting for red flags and contradictions.'},
+  {id:'s5',label:'05 · IC decision',sub:'\u201Ccan I justify this?\u201D',cx:200,cy:1000,w:300,h:50,cat:'stage',desc:'Stage — building the case for investment committee.'},
+  {id:'eunie',label:'Eunie',sub:'context engine',cx:640,cy:490,w:156,h:60,cat:'hub',desc:'The agent hub — every context, mode and source routes through here.'},
+  {id:'scope',label:'Scope engine',cx:520,cy:390,w:150,h:44,cat:'agent',desc:'Sets what data Eunie reads — independent of the current page.'},
+  {id:'quick',label:'Quick-actions',cx:762,cy:390,w:150,h:44,cat:'agent',desc:'Context-aware suggested questions; refresh with scope and page.'},
+  {id:'composer',label:'Composer',sub:'autofill, editable',cx:540,cy:600,w:150,h:46,cat:'agent',desc:'Tapped questions autofill here, editable before you send.'},
+  {id:'launcher',label:'Launcher',sub:'button \u2192 sidebar \u2192 full',cx:762,cy:600,w:150,h:46,cat:'agent',desc:'Reachable from every page; grows button \u2192 sidebar \u2192 full screen.'},
+  {id:'personalization',label:'Personalization',sub:'future · data recency',cx:640,cy:305,w:160,h:40,cat:'agent',dash:true,desc:'Future — tailor suggestions by data recency and user.'},
+  {id:'readmode',label:'Read mode',cx:952,cy:390,w:112,h:44,cat:'mode',desc:'Answers questions — always with citations.'},
+  {id:'actmode',label:'Act mode',cx:952,cy:490,w:112,h:44,cat:'mode',desc:'Executes UI actions — but confirms before any write.'},
+  {id:'inputmode',label:'Input mode',cx:952,cy:590,w:112,h:44,cat:'mode',desc:'Logs notes and ingests uploads.'},
+  {id:'readactions',label:'Read actions',cx:1078,cy:390,w:112,h:44,cat:'action',desc:'Summarize, compare, explain.'},
+  {id:'writeactions',label:'Write actions',cx:1078,cy:490,w:112,h:44,cat:'action',desc:'Log notes, request docs, tag — gated by confirmation.'},
+  {id:'moveactions',label:'Move actions',cx:1078,cy:590,w:112,h:44,cat:'action',desc:'Advance or reject a deal\u2019s stage — gated by confirmation.'},
+  {id:'sourceintel',label:'Source Intelligence',cx:1295,cy:390,w:200,h:46,cat:'trust',desc:'Vets every source against the golden standard.'},
+  {id:'validation',label:'Validation Agent',cx:1295,cy:490,w:200,h:46,cat:'trust',desc:'Checks claims; produces flags, gaps and citations.'},
+  {id:'hitl',label:'Human-in-the-loop',cx:1295,cy:590,w:200,h:46,cat:'trust',desc:'Confirms before Eunie writes or moves anything.'},
+  {id:'redflag',label:'Red-flag scan',cx:560,cy:896,w:162,h:44,cat:'output',desc:'Surfaces red flags and unsupported claims.'},
+  {id:'missingdata',label:'Missing-data',cx:740,cy:896,w:162,h:44,cat:'output',desc:'Flags what is missing for the current stage.'},
+  {id:'contradictions',label:'Contradiction flags',cx:920,cy:896,w:162,h:44,cat:'output',desc:'Surfaces conflicts across documents.'},
+  {id:'citations',label:'Citations / trail',cx:1100,cy:896,w:162,h:44,cat:'output',desc:'The source trail behind every answer.'},
+  {id:'smartupload',label:'Smart upload',sub:'ZIP · folders',cx:905,cy:692,w:132,h:42,cat:'action',desc:'Drag-drop ingestion that fills the data room.'},
+];
+
+const E = [
+  ['portfolio','quick'],['pipeline','eunie',{dir:1}],['fundreport','eunie',{dir:1}],
+  ['manager','callnotes',{dir:1}],['managercall','callnotes',{dir:1}],['dataroom','inputmode',{dir:1}],
+  ['eunie','scope'],['scope','readmode',{dir:1,label:'scopes the read'}],
+  ['scope','pipeline',{dir:1,dash:1,label:'overrides page'}],
+  ['eunie','quick'],['quick','composer',{dir:1,label:'autofill'}],['composer','eunie',{dir:1}],
+  ['eunie','launcher'],['personalization','quick',{dir:1,dash:1,label:'future'}],
+  ['s1','eunie',{dir:1}],['s2','eunie',{dir:1}],['s3','eunie',{dir:1}],['s4','eunie',{dir:1}],['s5','eunie',{dir:1}],
+  ['s3','callnotes',{dir:1}],['s4','redflag',{dir:1}],['s4','contradictions',{dir:1}],['s4','missingdata',{dir:1}],['s5','citations',{dir:1}],
+  ['eunie','readmode',{dir:1}],['eunie','actmode',{dir:1}],['eunie','inputmode',{dir:1}],
+  ['readmode','readactions'],['actmode','writeactions',{dir:1}],['actmode','moveactions',{dir:1}],
+  ['actmode','hitl',{dir:1,label:'confirm before write'}],['hitl','writeactions',{dir:1}],['hitl','moveactions',{dir:1}],
+  ['inputmode','smartupload',{dir:1}],['smartupload','dataroomfiles',{dir:1}],['smartupload','dataroom'],
+  ['moveactions','pipeline',{dir:1,label:'advances the deal'}],
+  ['golden','sourceintel',{dir:1}],['funddocs','sourceintel',{dir:1,label:'sources vetted'}],
+  ['dataroomfiles','sourceintel',{dir:1}],['trackrecord','sourceintel',{dir:1}],['mandate','validation',{dir:1}],
+  ['sourceintel','validation',{dir:1}],['validation','readmode',{dir:1}],
+  ['validation','redflag',{dir:1}],['validation','missingdata',{dir:1}],
+  ['validation','contradictions',{dir:1,label:'produces flags'}],['validation','citations',{dir:1}],
+  ['missingdata','eunie',{dir:1}],
+];
+
+const byId=Object.fromEntries(N.map(n=>[n.id,n]));
+const adj={}; N.forEach(n=>adj[n.id]=new Set());
+E.forEach(([a,b])=>{adj[a].add(b);adj[b].add(a);});
+
+const SVG='http://www.w3.org/2000/svg';
+const map=document.getElementById('map');
+function el(t,a){const e=document.createElementNS(SVG,t);for(const k in a)e.setAttribute(k,a[k]);return e;}
+
+const defs=el('defs',{});
+const mk=el('marker',{id:'ar',markerWidth:'8',markerHeight:'8',refX:'6.4',refY:'3',orient:'auto',markerUnits:'userSpaceOnUse'});
+mk.appendChild(el('path',{d:'M0,0 L6.4,3 L0,6 Z',fill:'#A9AEDA'}));
+defs.appendChild(mk);map.appendChild(defs);
+
+regions.forEach(r=>{
+  map.appendChild(el('rect',{x:r.x,y:r.y,width:r.w,height:r.h,rx:0,fill:'#1B1F25',stroke:'#2A2F37','stroke-width':1}));
+  const t=el('text',{x:r.x+13,y:r.y+19,class:'rl',fill:'#6E7682'});t.textContent=r.l;map.appendChild(t);
+});
+
+function border(n,tx,ty){
+  const dx=tx-n.cx,dy=ty-n.cy,hw=n.w/2+3,hh=n.h/2+3;
+  const sx=dx===0?Infinity:hw/Math.abs(dx),sy=dy===0?Infinity:hh/Math.abs(dy);
+  const s=Math.min(sx,sy);return [n.cx+dx*s,n.cy+dy*s];
+}
+
+const edgeEls=[]; const labelLayer=el('g',{});
+E.forEach(([a,b,o],i)=>{
+  o=o||{};const na=byId[a],nb=byId[b];
+  const [x1,y1]=border(na,nb.cx,nb.cy),[x2,y2]=border(nb,na.cx,na.cy);
+  const mx=(x1+x2)/2,my=(y1+y2)/2,dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy)||1;
+  const off=Math.min(30,len*0.10),nx=-dy/len*off,ny=dx/len*off;
+  const cxp=mx+nx,cyp=my+ny,color=cats[na.cat].e;
+  const p=el('path',{d:`M${x1.toFixed(1)},${y1.toFixed(1)} Q${cxp.toFixed(1)},${cyp.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`,class:'edge'});
+  if(o.dash)p.setAttribute('stroke-dasharray','5 4');
+  p.dataset.a=a;p.dataset.b=b;p.dataset.color=color;p.dataset.dir=o.dir?1:0;
+  map.appendChild(p);edgeEls.push(p);
+  if(o.label){const lx=mx+nx*1.05,ly=my+ny*1.05;
+    const lt=el('text',{x:lx.toFixed(1),y:ly.toFixed(1),class:'elabel','text-anchor':'middle'});
+    lt.textContent=o.label;lt.dataset.for=i;labelLayer.appendChild(lt);}
+});
+
+const nodeEls={};
+N.forEach(n=>{
+  const c=cats[n.cat];
+  const g=el('g',{class:'node',tabindex:'0','data-id':n.id,role:'button','aria-label':n.label});
+  const rect=el('rect',{x:(n.cx-n.w/2).toFixed(1),y:(n.cy-n.h/2).toFixed(1),width:n.w,height:n.h,rx:0,fill:c.f,stroke:c.s,'stroke-width':n.cat==='hub'?1.8:1.4,'stroke-opacity':n.cat==='hub'?1:0.55});
+  if(n.dash)rect.setAttribute('stroke-dasharray','5 4');
+  if(n.cat==='hub')rect.classList.add('pulse');
+  g.appendChild(rect);
+  if(n.cat==='hub'){
+    let t=el('text',{x:n.cx,y:n.cy-2,class:'hubt','text-anchor':'middle'});t.textContent=n.label;g.appendChild(t);
+    t=el('text',{x:n.cx,y:n.cy+13,class:'hubs','text-anchor':'middle'});t.textContent=n.sub;g.appendChild(t);
+  } else if(n.sub){
+    let t=el('text',{x:n.cx,y:n.cy-3,class:'ntitle','text-anchor':'middle'});t.textContent=n.label;g.appendChild(t);
+    t=el('text',{x:n.cx,y:n.cy+9,class:'nsub','text-anchor':'middle'});t.textContent=n.sub;g.appendChild(t);
+  } else {
+    const t=el('text',{x:n.cx,y:n.cy+3.5,class:'ntitle','text-anchor':'middle'});t.textContent=n.label;g.appendChild(t);
+  }
+  map.appendChild(g);nodeEls[n.id]=g;
+});
+map.appendChild(labelLayer);
+
+const info=document.getElementById('info');
+let pinned=null;
+function clear(){
+  for(const id in nodeEls)nodeEls[id].classList.remove('is-dim','is-focus','is-on');
+  edgeEls.forEach(p=>{p.classList.remove('is-hl','is-faded');p.style.stroke='';p.style.strokeWidth='';p.removeAttribute('marker-end');});
+  labelLayer.querySelectorAll('.elabel').forEach(l=>l.style.opacity=0);
+  info.innerHTML='<span class="hint">Hover or tap a block to trace its connections. Tap it again (or the background) to release.</span>';
+}
+function highlight(id){
+  const nb=adj[id];
+  for(const k in nodeEls){
+    nodeEls[k].classList.toggle('is-focus',k===id);
+    nodeEls[k].classList.toggle('is-on',nb.has(k)&&k!==id);
+    nodeEls[k].classList.toggle('is-dim',!(k===id||nb.has(k)));
+  }
+  edgeEls.forEach(p=>{
+    const on=p.dataset.a===id||p.dataset.b===id;
+    p.classList.toggle('is-hl',on);p.classList.toggle('is-faded',!on);
+    if(on){p.style.stroke=p.dataset.color;p.style.strokeWidth='1.9';if(p.dataset.dir==='1')p.setAttribute('marker-end','url(#ar)');}
+    else{p.style.stroke='';p.style.strokeWidth='';p.removeAttribute('marker-end');}
+  });
+  labelLayer.querySelectorAll('.elabel').forEach(l=>{const e=E[+l.dataset.for];l.style.opacity=(e[0]===id||e[1]===id)?1:0;});
+  const n=byId[id],names=[...nb].map(x=>byId[x].label.replace(/^\d+ · /,''));
+  info.innerHTML=`<span class="role"><b>${n.label.replace(/^\d+ · /,'')}</b> — ${n.desc}</span><span class="conn">Connects to: <em>${names.join('</em>, <em>')}</em></span>`;
+}
+function show(id){if(!pinned)highlight(id);}
+N.forEach(n=>{
+  const g=nodeEls[n.id];
+  g.addEventListener('mouseenter',()=>show(n.id));
+  g.addEventListener('mouseleave',()=>{if(!pinned)clear();});
+  g.addEventListener('focus',()=>show(n.id));
+  g.addEventListener('blur',()=>{if(!pinned)clear();});
+  const toggle=ev=>{ev.stopPropagation();if(pinned===n.id){pinned=null;clear();}else{pinned=n.id;highlight(n.id);}};
+  g.addEventListener('click',toggle);
+  g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle(e);}});
+});
+map.addEventListener('click',()=>{pinned=null;clear();});
+
+// auto-resize: tells the parent iframe exactly how tall this page is
+function _reportH(){parent.postMessage({type:'eunie-resize',h:document.documentElement.scrollHeight},'*');}
+window.addEventListener('load',_reportH);
+window.addEventListener('resize',_reportH);
+if(window.ResizeObserver)new ResizeObserver(_reportH).observe(document.documentElement);
+</script>
